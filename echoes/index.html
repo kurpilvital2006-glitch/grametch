@@ -3,9 +3,15 @@
 <meta name="claude:search" content="Echoes of the Abyss, a first-person 3D survival adventure game for phones and desktop. The player wakes on an island, explores a forest, lake, cave and temple, fights creatures and a stone guardian, builds a base and shifts between two realities. Built with Godot for WebGL 2.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Echoes"><meta name="theme-color" content="#03090d">
+<script>
+// Installed app: draw under the Dynamic Island. Browser tab: stay inside the safe area, otherwise Chrome on iOS shifts and crops the page.
+window.eotaApp=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;
+window.eotaView=x=>document.querySelector('meta[name=viewport]').content='width=device-width,initial-scale=1,minimum-scale=1,maximum-scale='+(x||1)+',user-scalable=no,viewport-fit='+(window.eotaApp?'cover':'auto');
+if(!window.eotaApp)window.eotaView();
+</script>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <style>
-html,body{margin:0;height:100%;background:#03090d;color:#e6f5f5;overflow:hidden;position:fixed;inset:0;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font:16px/1.5 Georgia,serif}
+html{height:100%;background:#03090d;overflow:hidden}body{position:fixed;inset:0;margin:0;background:#03090d;color:#e6f5f5;overflow:hidden}html,body,canvas{overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;font:16px/1.5 Georgia,serif}
 #canvas{display:block;position:absolute;inset:0;width:100%;height:100%;outline:0;touch-action:none}
 #safe{position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #boot,#turn,#fail{position:fixed;inset:0;display:grid;place-items:center;align-content:center;text-align:center;background:radial-gradient(circle at 50% 44%,#0d3a40 0,#062026 38%,#03090d 74%);transition:opacity .8s;z-index:3;padding:0 24px}
@@ -15,19 +21,33 @@ h1{position:relative;font-weight:400;letter-spacing:.14em;font-size:clamp(26px,5
 #msg{position:relative;font:14px/1.5 system-ui,sans-serif;color:#9dbdc2;min-height:21px;margin:0}
 #turn,#fail{display:none;z-index:4}#turn svg{width:92px;animation:t 2.6s ease-in-out infinite}@keyframes t{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}#turn p,#fail p{font:17px/1.5 system-ui,sans-serif;max-width:32ch;margin:20px auto 0}
 @media(orientation:portrait) and (pointer:coarse){#turn{display:grid}}
+#gate{position:fixed;inset:0;z-index:5;overflow:auto;touch-action:pan-y;background:radial-gradient(circle at 78% 50%,#0d3a40 0,#062026 40%,#03090d 78%);display:none}
+#gate.on{display:grid;place-items:center}#gate>div{display:flex;flex-wrap:wrap;gap:20px 44px;align-items:center;justify-content:center;padding:20px 24px;max-width:780px}#gate img{width:112px;height:112px;border-radius:25px;box-shadow:0 10px 40px #000a}
+#gate section{flex:1 1 320px;max-width:440px}#gate h2{font-weight:400;font-size:27px;line-height:1.15;margin:0 0 10px}#gate ol{margin:0 0 10px;padding-left:1.4em;font:16px/1.5 system-ui,sans-serif}#gate li{padding:3px 0}#gate svg{width:18px;vertical-align:-4px;margin:0 2px}#gate small{display:block;font:13px/1.45 system-ui,sans-serif;color:#9dbdc2;margin-bottom:14px}
+#gate button{font:16px system-ui,sans-serif;color:#e6f5f5;background:#0b2b30;border:1px solid #5cedde88;border-radius:9px;min-height:46px;padding:0 22px;touch-action:manipulation}#gate button:active{background:#17585a}
 </style></head><body>
-<canvas id="canvas" tabindex="-1">WebGL 2</canvas><div id="safe"></div>
+<canvas id="canvas" tabindex="-1"></canvas><div id="safe"></div>
 <div id="boot"><canvas id="rings"></canvas><h1>ECHOES<b>OF THE ABYSS</b></h1><div id="bar"><i></i></div><p id="msg"></p></div>
 <div id="turn"><svg viewBox="0 0 64 64" fill="none" stroke="#5cedde" stroke-width="2.4"><rect x="20" y="8" width="24" height="48" rx="5"/><path d="M29 51h6"/></svg><p id="tm"></p></div>
+<div id="gate"><div><img src="icon-180.png" alt=""><section><h2 id="g0"></h2><ol><li id="g1"></li><li id="g2"></li><li id="g3"></li></ol><small id="g4"></small><button id="gb"></button></section></div></div>
 <div id="fail"><p id="fm"></p></div>
 <script src="index.js"></script>
 <script>
 {
 const L=(navigator.language||'uk').slice(0,2),T={uk:{l:'Завантаження світу',s:'Пробудження острова',o:'Перший запуск завантажує гру. Далі вона працює без інтернету.',t:'Поверни телефон горизонтально',f:'Не вдалося запустити гру. ',g:'Цей браузер не підтримує WebGL 2.'},pl:{l:'Wczytywanie świata',s:'Wyspa się budzi',o:'Pierwsze uruchomienie pobiera grę. Potem działa bez internetu.',t:'Obróć telefon poziomo',f:'Nie udało się uruchomić gry. ',g:'Ta przeglądarka nie obsługuje WebGL 2.'},en:{l:'Loading the world',s:'The island is waking',o:'The first launch downloads the game. After that it works offline.',t:'Turn your phone sideways',f:'The game could not start. ',g:'This browser does not support WebGL 2.'}},t=T[L]||T.en,$=i=>document.getElementById(i);
 document.documentElement.lang=T[L]?L:'en';$('tm').textContent=t.t;$('msg').textContent=t.o;
-// no page scroll, pinch or double-tap zoom while playing
-for(const e of['touchmove','gesturestart','gesturechange','gestureend','dblclick','contextmenu'])document.addEventListener(e,x=>x.preventDefault(),{passive:false});
-let last=0;document.addEventListener('touchend',e=>{const n=Date.now();if(n-last<350&&e.cancelable)e.preventDefault();last=n},{passive:false});
+// no scroll, pinch, double-tap zoom or press-and-hold magnifier: cancel every page gesture outside the start card
+const free=e=>e.target.closest&&e.target.closest('#gate');
+for(const e of['touchstart','touchmove','touchend','gesturestart','gesturechange','gestureend','dblclick','contextmenu','selectstart'])document.addEventListener(e,x=>{if(!(free(x)&&/^touch/.test(e))&&x.cancelable)x.preventDefault()},{passive:false,capture:true});
+// if the browser still zooms or shifts the page, put it back
+const vv=window.visualViewport,home=()=>{if(scrollX||scrollY)scrollTo(0,0);if(vv&&vv.scale>1.01){eotaView('1.0001');setTimeout(eotaView,60)}};
+for(const e of['resize','scroll']){addEventListener(e,home);vv&&vv.addEventListener(e,home)}
+addEventListener('orientationchange',()=>setTimeout(home,350));
+// start card: only an installed icon is full screen on iPhone. Nothing downloads until the player chooses.
+const G={uk:['Грай на весь екран','Натисни «Поділитися» # у браузері','Обери «На початковий екран», потім «Додати»','Відкрий гру з нової іконки','Прогрес у браузері та в іконці зберігається окремо.','Грати в браузері'],pl:['Graj na pełnym ekranie','Naciśnij „Udostępnij” # w przeglądarce','Wybierz „Do ekranu początkowego”, potem „Dodaj”','Otwórz grę z nowej ikony','Postęp w przeglądarce i w ikonie zapisuje się osobno.','Graj w przeglądarce'],en:['Play in full screen','Tap Share # in the browser','Choose “Add to Home Screen”, then “Add”','Open the game from the new icon','Progress in the browser and in the icon is saved separately.','Play in the browser']}[T[L]?L:'en'];
+const gate=()=>new Promise(ok=>{if(eotaApp||self!==top||!('ontouchstart'in window)||/[?&]test=/.test(location.search))return ok();
+ G.slice(0,5).forEach((x,i)=>{const e=$('g'+i),p=x.split('#');e.textContent=p[0];if(p.length>1){e.insertAdjacentHTML('beforeend','<svg viewBox="0 0 24 24" fill="none" stroke="#5cedde" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M7 10H5v11h14V10h-2"/></svg>');e.append(p[1])}});
+ $('gb').textContent=G[5];$('gate').classList.add('on');$('gb').onclick=()=>{const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;try{const q=f&&f.call(d);q&&q.catch&&q.catch(()=>{})}catch(e){}$('gate').remove();ok()}});
 // animated loader
 const rc=$('rings'),g=rc.getContext('2d');let run=true,pr=0;
 const draw=ms=>{if(!run)return;const d=Math.min(2,devicePixelRatio||1),w=rc.width=innerWidth*d,h=rc.height=innerHeight*d,s=ms/1000;for(let i=0;i<14;i++){const k=(i/14+s*.06)%1,r=16*d+k*k*w*.5;g.beginPath();g.strokeStyle=`rgba(92,237,222,${(1-k)*.4*Math.min(1,k*6)})`;g.lineWidth=1.5*d;const a=s*(i%2?.3:-.22)+i;g.arc(w/2,h*.44,r,a,a+4.4);g.stroke()}requestAnimationFrame(draw)};requestAnimationFrame(draw);
@@ -40,6 +60,7 @@ window.eotaGyroOn=async()=>{try{if(window.DeviceMotionEvent&&DeviceMotionEvent.r
 window.eotaGyro=()=>gx.toFixed(4)+','+gy.toFixed(4);
 const CFG={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":62753240,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4},PARTS=[["world-0.bin", 25165824], ["world-1.bin", 25165824], ["world-2.bin", 12421592]];
 (async()=>{
+ await gate();
  const p=document.createElement('canvas').getContext('webgl2');if(!p)return fail(t.g);const lose=p.getExtension('WEBGL_lose_context');lose&&lose.loseContext();
  // relative worker scope: works from any folder; absent inside sandboxed frames
  try{if('serviceWorker'in navigator&&isSecureContext&&self===top)await navigator.serviceWorker.register('sw.js')}catch(e){console.warn('sw',e)}
